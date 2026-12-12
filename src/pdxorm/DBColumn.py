@@ -1,6 +1,7 @@
 from typing import Any, Type
 
 from pdxorm import AbstractTable
+from pdxorm.LazyReference import LazyReference
 
 
 class DBColumn:
@@ -18,7 +19,8 @@ class DBColumn:
         referenced_column (str | None): The name of the column in the referenced table that this field references.
     """
 
-    def __init__(self, field_name: str, db_field_name: str, nullable: bool, reference: Type["AbstractTable"] | None,
+    def __init__(self, field_name: str, db_field_name: str, nullable: bool,
+                 reference: Type["AbstractTable"] | LazyReference | None,
                  primary_key: bool = False, default_value: Any = None, auto_generated: bool = False,
                  referenced_column: str = None):
         self.field_name = field_name
