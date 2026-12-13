@@ -13,6 +13,7 @@ from .Connection import Connection  # noqa: F401
 from .ConnectionHandler import ConnectionHandler  # noqa: F401
 from .DBColumn import DBColumn  # noqa: F401
 from .DatabaseType import DatabaseType
+from .OneToMany import OneToMany  # noqa: F401
 from .QueryBuilder import QueryBuilder  # noqa: F401
 from .logger import ORM_LOGGER_NAME  # noqa: F401
 

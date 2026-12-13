@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import dataclass_transform
 
 from pdxorm.DBColumn import DBColumn
+from pdxorm.OneToMany import OneToMany
 
 
 @dataclass
@@ -11,10 +12,11 @@ class MetaInformation:
     primary_keys: list[DBColumn]  # List of primary key fields
     foreign_keys: dict[str, list[DBColumn]]  # Map from {model_attr: [Field_instance]}
     one_to_many_fields: dict[str, DBColumn]  # Map from {model_attr: Field_instance}
+    virtual_relations: dict[str, OneToMany]
     auto_generated_fields: list[DBColumn]  # List of auto generated fields
 
 
-@dataclass_transform(kw_only_default=True, field_specifiers=(DBColumn,))
+@dataclass_transform(kw_only_default=True, field_specifiers=(DBColumn, OneToMany))
 class ModelMeta(type):
     def __new__(mcs, name, bases, cls_dict):  # noqa: ANN001
 
@@ -27,6 +29,7 @@ class ModelMeta(type):
         primary_key_field: list[DBColumn] = []
         foreign_key_field: dict[str, list[DBColumn]] = {}
         one_to_many_field: dict[str, DBColumn] = {}
+        virtual_relations: dict[str, OneToMany] = {}
         auto_generated_field: list[DBColumn] = []
 
         # delete the passed class attributes values
@@ -49,6 +52,9 @@ class ModelMeta(type):
                         foreign_key_field[key] = [value]
 
                 del cls_dict[key]
+            elif isinstance(value, OneToMany):
+                virtual_relations[key] = value
+                del cls_dict[key]
             elif isinstance(value, list):
                 # check if the list contains DBColumn instances
                 if all(isinstance(item, DBColumn) for item in value):
@@ -67,6 +73,7 @@ class ModelMeta(type):
             'auto_generated_fields': auto_generated_field,
             'foreign_keys': foreign_key_field,  # Map from {model_attr: [Field_instance]}
             'one_to_many_fields': one_to_many_field,  # Map from {model_attr: [Field_instance]}
+            'virtual_relations': virtual_relations,
         }
 
         if "__orig_bases__" in cls_dict and cls_dict["__orig_bases__"] and cls_dict["__orig_bases__"][
@@ -77,6 +84,7 @@ class ModelMeta(type):
             meta["primary_keys"].extend(cls_dict["__orig_bases__"][0].meta().primary_keys)
             meta["foreign_keys"].update(cls_dict["__orig_bases__"][0].meta().foreign_keys)
             meta["one_to_many_fields"].update(cls_dict["__orig_bases__"][0].meta().one_to_many_fields)
+            meta["virtual_relations"].update(cls_dict["__orig_bases__"][0].meta().virtual_relations)
             meta["auto_generated_fields"].extend(cls_dict["__orig_bases__"][0].meta().auto_generated_fields)
 
         meta = MetaInformation(**meta)

@@ -4,6 +4,7 @@ from typing import Any, dataclass_transform
 
 from .DBColumn import DBColumn
 from .ModelMeta import MetaInformation, ModelMeta
+from .OneToMany import OneToMany
 from .utils import get_as_tuple, get_elements_as_list, get_first_or_element
 
 
@@ -13,7 +14,7 @@ class LazyField:
         self.reference = reference
 
 
-@dataclass_transform(kw_only_default=True, field_specifiers=(DBColumn,))
+@dataclass_transform(kw_only_default=True, field_specifiers=(DBColumn, OneToMany))
 class BaseData[K: tuple](metaclass=ModelMeta):
     def __init__(self, **kwargs):
         self._meta: MetaInformation = self.__class__._meta  # Zugriff auf die Metadaten der Klasse
@@ -41,6 +42,15 @@ class BaseData[K: tuple](metaclass=ModelMeta):
                 value = LazyField(value, field_obj.reference)
             setattr(self, field_name, value)
 
+        for field_name, relation in self._meta.virtual_relations.items():
+            value = kwargs.get(field_name)
+            if isinstance(value, list):
+                value = [
+                    relation.reference.dataclass(**item) if isinstance(item, dict) else item
+                    for item in value
+                ]
+            setattr(self, field_name, value)
+
         # self.validate_types()
 
     def __repr__(self):
@@ -63,6 +73,9 @@ class BaseData[K: tuple](metaclass=ModelMeta):
             return False
         for field_name in self._meta.fields.keys():
             if self.get_db_value(field_name) != other.get_db_value(field_name):
+                return False
+        for field_name in self._meta.virtual_relations:
+            if getattr(self, field_name) != getattr(other, field_name):
                 return False
         return True
 
@@ -98,6 +111,9 @@ class BaseData[K: tuple](metaclass=ModelMeta):
                 new_dict[field_name] = LazyField(collect_lazy_values, reference)
             else:
                 new_dict[field_name] = value
+        for field_name in cls.meta().virtual_relations:
+            if field_name in db_dict:
+                new_dict[field_name] = db_dict[field_name]
         return cls(**new_dict, date_from_db_raw=db_dict)
 
     @staticmethod
@@ -235,7 +251,8 @@ class BaseData[K: tuple](metaclass=ModelMeta):
         """
         Returns a JSON representation of the object as a dictionary.
         """
-        return {k: self._dict_or_elem(getattr(self, k)) for k in self._meta.fields.keys()}
+        fields = (*self._meta.fields.keys(), *self._meta.virtual_relations.keys())
+        return {k: self._dict_or_elem(getattr(self, k)) for k in fields}
 
     def _dict_or_elem(self, obj: Any):  # noqa: ANN202
         if isinstance(obj, list):
