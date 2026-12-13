@@ -14,6 +14,8 @@ class OneToMany:
             reference: Type["AbstractTable"] | LazyReference,
             local_column: str,
             referenced_column: str,
+            *,
+            init: bool = False,
     ) -> None:
         self.reference = reference
         self.local_column = local_column
