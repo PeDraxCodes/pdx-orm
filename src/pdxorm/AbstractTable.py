@@ -3,6 +3,7 @@ from abc import ABC
 from typing import Any, Type
 
 from pdxorm.utils import get_elements_as_list
+
 from . import QueryGenerator
 from .AbstractSchema import AbstractSchema
 from .BaseData import BaseData
@@ -242,31 +243,47 @@ class AbstractTable[D: BaseData, K](ABC):
                             row[val.db_field_name] = None
             else:
                 foreign_key_map = {getattr(i, referenced_schema.primaryKey[0]): i for i in foreign_key_result}
-                self._update_result_dict(result, values[0].db_field_name, foreign_key_map)
+                self._update_result_dict(result, values[0].db_field_name, values[0].db_field_name, foreign_key_map)
 
         one_to_many_cols = self.dataclass.meta().one_to_many_fields.items()
 
         for col, value in one_to_many_cols:
-            db_values = {row[value.db_field_name] for row in result}
-            query = QueryBuilder().append(value.referenced_column).appendIn(list(db_values))
-            one_to_many_result = value.reference().get_data_with_where(query)
-            result_map = {}
-            for row in one_to_many_result:
-                row_value = getattr(row, value.referenced_column)
-                if row_value not in result_map:
-                    result_map[row_value] = []
-                result_map[row_value].append(row)
-            self._update_result_dict(result, value.db_field_name, result_map, default=[])
+            self._populate_relation_list(result, value.reference(), value.referenced_column, value.db_field_name,
+                                         value.db_field_name)
+
+        virtual_keys = self.dataclass.meta().virtual_relations
+
+        for col, ref in virtual_keys.items():
+            self._populate_relation_list(result, ref.reference(), ref.referenced_column, ref.local_column, col)
 
         return [self.dataclass.from_db_dict(row) for row in result]
 
-    def _update_result_dict(self, result: list[dict], column: str, result_map: dict, default: Any = None):
+    def _populate_relation_list(
+            self,
+            result: list[dict],
+            reference: "AbstractTable",
+            referenced_column: str,
+            src_column: str,
+            target_column: str,
+    ) -> None:
+        db_values = {row[src_column] for row in result}
+        query = QueryBuilder().append(referenced_column).appendIn(list(db_values))
+        relation_result = reference.get_data_with_where(query)
+        result_map = {}
+        for row in relation_result:
+            row_value = getattr(row, referenced_column)
+            if row_value not in result_map:
+                result_map[row_value] = []
+            result_map[row_value].append(row)
+        self._update_result_dict(result, src_column, target_column, result_map, default=[])
+
+    def _update_result_dict(self, result: list[dict], src_column: str, target_column: str, result_map: dict, default: Any = None):
         for row in result:
-            row_value = row[column]
+            row_value = row[src_column]
             if row_value in result_map:
-                row[column] = result_map[row_value]
+                row[target_column] = result_map[row_value]
             else:
-                row[column] = default
+                row[target_column] = default
 
     def get_one_with_query(
             self, query: QueryBuilder | str, nullable: bool = False, fetch_type: FetchType = FetchType.EAGER
@@ -300,6 +317,12 @@ class AbstractTable[D: BaseData, K](ABC):
                 query = QueryBuilder().append(f"{values.referenced_column} = ?;", (key,))
                 resolved_value = values.reference().get_data_with_where(query)
                 result_as_dict[values.db_field_name] = resolved_value or []
+
+            for col, values in self.dataclass.meta().virtual_relations.items():
+                key = result_as_dict[values.local_column]
+                query = QueryBuilder().append(f"{values.referenced_column} = ?;", (key,))
+                resolved_value = values.reference().get_data_with_where(query)
+                result_as_dict[col] = resolved_value or []
 
         return self.dataclass.from_db_dict(result_as_dict)
 
