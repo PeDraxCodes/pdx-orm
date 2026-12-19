@@ -74,9 +74,6 @@ class BaseData[K: tuple](metaclass=ModelMeta):
         for field_name in self._meta.fields.keys():
             if self.get_db_value(field_name) != other.get_db_value(field_name):
                 return False
-        for field_name in self._meta.virtual_relations:
-            if getattr(self, field_name) != getattr(other, field_name):
-                return False
         return True
 
     def __getattribute__(self, name: str) -> Any:
