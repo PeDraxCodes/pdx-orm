@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Self
 
 
 class AbstractSchema(ABC):
@@ -46,5 +47,5 @@ class AbstractSchema(ABC):
         ...
 
     @classmethod
-    def without_alias(cls) -> "AbstractSchema":
+    def without_alias(cls) -> Self:
         return cls("")
