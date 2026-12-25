@@ -3,7 +3,6 @@ from abc import ABC
 from typing import Any, Type
 
 from pdxorm.utils import get_elements_as_list
-
 from . import QueryGenerator
 from .AbstractSchema import AbstractSchema
 from .BaseData import BaseData
@@ -56,9 +55,12 @@ class AbstractTable[D: BaseData, K](ABC):
             QueryBuilder()
             .append("INSERT INTO " + self.schema.table_name_no_alias + " (" + ", ".join(column_names) + ") ")
             .append("VALUES (" + ", ".join(["?"] * len(column_names)) + ")", data.get_values_for_columns(column_names))
+            .append("RETURNING " + ", ".join(self.schema.primaryKey))
         )
 
-        self.execute(query)
+        result = self.execute(query)
+        for key in self.schema.primaryKey:
+            data.set_db_value(key, result[0][key])
 
     def exists(self, key: K) -> bool:
         """
@@ -390,9 +392,9 @@ class AbstractTable[D: BaseData, K](ABC):
         """
         return self._connection.execute(query, params)
 
-    def execute(self, query: QueryBuilder | str, params: list | tuple | None = None):
+    def execute(self, query: QueryBuilder | str, params: list | tuple | None = None) -> list[dict]:
         """
         Executes a query (INSERT, UPDATE, DELETE) and returns the result.
         """
         with Connection() as db:
-            db.execute(query, params)
+            return db.execute(query, params).to_dict
