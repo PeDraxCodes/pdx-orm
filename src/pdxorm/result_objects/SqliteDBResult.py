@@ -32,6 +32,8 @@ class SqliteDBResult(DBResult):
         """
 
         result = self._result.fetchall()
+        if not self._result.description:
+            return []
         cols = [col[0] for col in self._result.description]
         return [dict(zip(cols, row)) for row in result]
 

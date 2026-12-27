@@ -2,9 +2,10 @@ import json
 import typing
 from typing import Any, dataclass_transform
 
+from pdxorm import OneToMany
+
 from .DBColumn import DBColumn
 from .ModelMeta import MetaInformation, ModelMeta
-from .OneToMany import OneToMany
 from .utils import get_as_tuple, get_elements_as_list
 
 
@@ -164,13 +165,6 @@ class BaseData[K: tuple](metaclass=ModelMeta):
                 raise TypeError(f"Type of {name} is not {expected_type}, but {type(value)}: {value}")
 
     @property
-    def primary_key(self) -> tuple:
-        """
-        Returns the primary key of the object.
-        """
-        return tuple(self.__dict__[field.field_name] for field in self._meta.primary_keys)
-
-    @property
     def pk(self) -> K:
         """
         Returns the primary key of the object as a database representation.
@@ -188,25 +182,19 @@ class BaseData[K: tuple](metaclass=ModelMeta):
         """
         return cls._meta
 
-    def get_as_db_name(self, db_colum: str) -> Any:
-        """
-        Arguments:
-            db_colum: The database column name to get the value for.
-        Returns the value of the object as a database name.
-        """
-        if db_colum not in self._meta.db_columns:
-            raise ValueError(f"Column {db_colum} not found in meta information")
-        return self.__dict__[self._meta.db_columns[db_colum].field_name]
-
     def get_db_value(self, attribute: str) -> tuple[Any, ...]:
         """
         Arguments:
             attribute: The attribute name to get the value for.
         Returns the value of the object as a database value.
         """
-        if attribute not in self._meta.fields:
-            raise ValueError(f"Column {attribute} not found in meta information")
-        value = self.__dict__[attribute]
+        if attribute in self._lazy_fields:
+            value = self._lazy_fields[attribute]
+        else:
+            if attribute not in self._meta.fields:
+                raise ValueError(f"Column {attribute} not found in meta information")
+            value = self.__dict__[attribute]
+
         if value is None:
             return (None,) * len(get_as_tuple(self._meta.fields[attribute]))
         if isinstance(value, LazyField):
