@@ -54,3 +54,10 @@ class Connection:
                 _transaction_depth_var.set(0)
                 self.conn.close()
                 self.conn = None
+
+    @staticmethod
+    def get_open_connection() -> AbstractConnection | None:
+        """
+        Returns the current open connection if it exists, otherwise returns None.
+        """
+        return _current_connection_var.get()

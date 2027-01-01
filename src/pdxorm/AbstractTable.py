@@ -390,6 +390,9 @@ class AbstractTable[D: BaseData, K](ABC):
         """
         Executes a SELECT query and returns the result.
         """
+        open_connection = Connection.get_open_connection()
+        if open_connection is not None:
+            return open_connection.execute(query, params)
         return self._connection.execute(query, params)
 
     def execute(self, query: QueryBuilder | str, params: list | tuple | None = None) -> list[dict]:
